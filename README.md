@@ -8,6 +8,10 @@ same lanes. Everything runs in simulation.
 **[Try it in your browser](https://huggingface.co/spaces/XueruiWang/beni-parkour)**: build a course and watch the
 trained policy cross it.
 
+**[Report on arXiv](https://arxiv.org/abs/2612.19655)**: this is the technical report of this repository,
+*BENI Parkour: Depth-Based Obstacle Crossing for a Wheel-Legged Robot* (Xuerui Wang, Bingyixuan Dong,
+arXiv:2612.19655). It describes the method, the experiments and the results shown on this page.
+
 ## What we did
 
 BENI is the small wheel-legged robot of [OpenBeni](https://github.com/Mondo-Robotics/open-beni). Its released policy
