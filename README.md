@@ -157,8 +157,8 @@ its next call.
 **When it is called.** Once every 0.25 s of simulated time, which is 5 steps of the RL policy; the commands hold in
 between. The simulation is paused while the model answers, so a slow answer costs money and not performance.
 
-**Models.** Claude Opus 5.5 and Claude Haiku 5.5 get the picture and the table. Jev, a text-only model by TypeSafe,
-gets the table alone and is called every 0.10 s.
+**Models.** Claude Opus 5.5, Claude Sonnet 5.5 and Claude Haiku 5.5 get the picture and the table. Jev, a text-only
+model by TypeSafe, gets the table alone and is called every 0.10 s.
 
 ### 3.2 The prompt
 
@@ -167,7 +167,7 @@ commands and how a jump works, the five obstacles with the distance at which to 
 picture and the depth table, and the form of the reply.
 
 <details>
-<summary>The full instructions, as given to Opus and Haiku (line breaks added)</summary>
+<summary>The full instructions, as given to the Claude models (line breaks added)</summary>
 
 ```text
 You are the high-level controller of BENI, a small wheel-legged robot driving along a straight, walled
@@ -340,28 +340,29 @@ episode succeeds, as in 2., when the robot stops upright at the goal within the 
 
 ### 4.2 Results
 
-| Controller | Goal reached, of 32 episodes | Obstacles cleared, of those it got to | Average time to the goal | Cost of the model calls |
-| --- | :---: | :---: | :---: | :---: |
-| RL policy (trained with PPO) | 21 (66%) | 151 of 157 (96%) | **15.2 s** (2 clips) | none |
-| LLM: Claude Opus 5.5 | **22 (69%)** | 143 of 153 (93%) | 25.9 s (3 clips) | $27.99 |
-| LLM: Claude Haiku 5.5 | 2 (6%) | 37 of 67 (55%) | 31.7 s (2 clips) | $0.44 |
-| LLM: Jev | 8 (25%) | 75 of 99 (76%) | 25.6 s (3 clips) | $0.58 |
+| Controller | Goal reached, of 32 episodes | Obstacles cleared, of those it got to | Calls per episode | Answer time per episode | Cost of the model calls |
+| --- | :---: | :---: | :---: | :---: | :---: |
+| RL policy (trained with PPO) | 21 (66%) | **151 of 157 (96%)** | – | – | – |
+| LLM: Claude Opus 5.5 | **22 (69%)** | 143 of 153 (93%) | 79 | 237 ± 68 s | $27.99 |
+| LLM: Jev | 8 (25%) | 75 of 99 (76%) | 120 | 30 ± 21 s | $0.58 |
+| LLM: Claude Sonnet 5.5 | 4 (13%) | 63 of 91 (69%) | 44 | 115 ± 67 s | $7.66 |
+| LLM: Claude Haiku 5.5 | 2 (6%) | 37 of 67 (55%) | 37 | 98 ± 89 s | $0.44 |
 
 A robot got to an obstacle if it cleared the one before it. Opus and the RL policy are one episode apart, which is
-too little to rank them. Haiku and Jev fail early on most lanes, so they got to fewer obstacles. The three language
+too little to rank them. Jev, Sonnet and Haiku fail on most lanes, so they got to fewer obstacles. The four language
 models were given the same instructions (3.2).
 
-The time is the simulated time from the start to the stop at the goal, averaged over the clips of 4.3 in which the
-robot reached the goal; the lanes of those clips differ in length. The RL policy is the fastest: over all its 21
-successful episodes it needs 14.2 s on average and drives 1.4 m/s, while the instructions tell the models to cruise
-at 1.0 m/s. The simulation waits for the answers of a model, so its time does not include them.
+The answer time is the total time a model takes to answer in one episode (mean ± standard deviation). The
+simulation is paused while it answers, so this time is spent on top of the simulated time of the episode. Calls and
+cost are those of one run. The RL policy calls no model: its network runs at every step without pausing the
+simulation.
 
 ### 4.3 Videos
 
-Three episodes of each controller, seen from behind the robot. They are examples, not a sample: the table above has
-the rates. For the language models the right half of a clip shows the reasoning: the depth picture of the latest
-call (for Jev the frame that was sent as a table), what the model answered about the scene, and the commands it
-gave. A click on a clip opens it as a video.
+Three episodes of each controller (none for Sonnet), seen from behind the robot. They are examples, not a sample:
+the table above has the rates. For the language models the right half of a clip shows the reasoning: the depth
+picture of the latest call (for Jev the frame that was sent as a table), what the model answered about the scene,
+and the commands it gave. A click on a clip opens it as a video.
 
 **RL policy (trained with PPO)**
 
