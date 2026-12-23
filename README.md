@@ -5,7 +5,7 @@ under tunnels and climbs ramps. Two high-level controllers drive it: a policy tr
 and a language model that is only given instructions. Both command the same low-level skills and are tested on the
 same lanes. Everything runs in simulation.
 
-**[Project website](https://xuerui-wang-oss.github.io/BENI_PARKOUR/)**: the method, the result tables and videos of the
+**[Project website](https://beni-parkour.github.io/)**: the method, the result tables and videos of the
 two controllers side by side.
 
 **[Try it in your browser](https://huggingface.co/spaces/XueruiWang/beni-parkour)**: build a course and watch the
