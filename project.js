@@ -1,6 +1,8 @@
-// Clips play only while they are on screen. The clips inside a [data-sync] element start together; a clip that ends
-// holds its last frame until all of them have ended, then all start again. Every other clip loops on its own.
+// Clips play only while they are on screen. The clips inside a [data-sync] element start together, once all are loaded;
+// a clip that ends holds its last frame until all of them have ended, then all start again. Every other clip loops on
+// its own.
 const RESTART_DELAY = 1500; // ms
+const LOAD_LIMIT = 10000; // ms
 const motionButton = document.getElementById('motion');
 const groups = new Map(); // Observed element -> its clips.
 for (const video of document.querySelectorAll('video')) {
@@ -8,11 +10,28 @@ for (const video of document.querySelectorAll('video')) {
   groups.set(element, [...(groups.get(element) ?? []), video]);
 }
 const visible = new Set();
+const loads = new Map(); // [data-sync] element -> promise that its clips are loaded.
 let paused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function update(element) {
-  for (const video of groups.get(element)) {
-    if (paused || !visible.has(element)) video.pause();
+// Resolves when every clip has loaded enough to play through. Some phones load nothing before play, hence the limit.
+function loaded(videos) {
+  const each = videos.map(video => new Promise(resolve => {
+    if (video.readyState === 4) resolve();
+    video.addEventListener('canplaythrough', resolve, { once: true });
+    video.preload = 'auto';
+  }));
+  return Promise.race([Promise.all(each), new Promise(resolve => setTimeout(resolve, LOAD_LIMIT))]);
+}
+
+async function update(element) {
+  const videos = groups.get(element);
+  const playing = () => !paused && visible.has(element);
+  if (playing() && videos.length > 1) {
+    if (!loads.has(element)) loads.set(element, loaded(videos));
+    await loads.get(element);
+  }
+  for (const video of videos) {
+    if (!playing()) video.pause();
     else if (!video.ended) video.play().catch(() => {});
   }
 }
