@@ -1,0 +1,230 @@
+/* Project layout, adapted from the ARCPO project page. Typography and colors come from stylesheet.css. */
+html { scroll-padding-top: 20px; }
+
+body {
+  max-width: 984px;
+  margin: auto;
+  padding: 0 24px;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+h1, h2, h3, p, figure, pre { margin: 0; }
+h1, h2, h3 { text-wrap: balance; line-height: 1.24; }
+h1 { font-size: 32px; font-weight: 400; }
+h1 strong { display: block; }
+h2 { font-size: 22px; font-weight: 700; }
+h3 { font-size: 18px; }
+sup, sub { line-height: 0; }
+p + p, h2 + p, h3 + p, .section-heading + p { margin-top: 10px; }
+
+.topbar, .brand, .section-heading, footer {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.topbar {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.brand {
+  gap: 8px;
+  margin-right: auto;
+  letter-spacing: .055em;
+}
+
+header {
+  padding: 28px 0;
+  text-align: center;
+}
+
+.authors, .institutions, .resources {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.authors { margin-top: 20px; font-weight: 700; }
+.institutions { margin-top: 5px; }
+.resources { margin-top: 18px; gap: 12px 34px; }
+.resources a { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.resources svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+figure :is(img, video) { width: 100%; height: auto; display: block; }
+video { background: var(--bg-code); }
+figure > a { display: block; cursor: zoom-in; }
+figcaption, .note, table, button, pre, footer { font-size: 13px; }
+figcaption, .note { margin-top: 10px; }
+
+.prose { max-width: 760px; margin: 32px auto 0; }
+.section-heading, footer { justify-content: space-between; }
+.section-heading { flex-wrap: wrap; gap: 6px 16px; }
+
+.prose h3 { margin-top: 28px; }
+.prose figure { margin: 18px 0; }
+math { font-family: 'STIX Two Math', 'Cambria Math', math; }
+mtd { text-align: left; }
+.prose math { font-size: 1.14em; }
+.prose p math { line-height: 0; }
+.math-display {
+  margin: 12px 0;
+  overflow-x: auto;
+  padding: 5px 0;
+  scrollbar-width: thin;
+}
+.math-display math { width: max-content; margin: 0 auto; }
+summary { color: var(--accent); cursor: pointer; padding: 10px 0; }
+summary:is(:hover, :focus-visible) { color: var(--accent-hover); }
+details { margin-top: 14px; border-block: 1px solid var(--border); }
+details[open] { padding-bottom: 14px; }
+details + details { margin-top: 0; border-top: 0; }
+.layouts figure { max-width: 520px; margin: 4px auto 0; }
+
+#videos, #results, #demo, #citation {
+  border-top: 1px solid var(--border);
+  margin-top: 36px;
+  padding-top: 24px;
+}
+
+.skills {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin: 18px 0;
+  text-align: center;
+}
+.prose .skills figure { margin: 0; }
+.skills figcaption { margin-top: 6px; line-height: 1.4; }
+.skills strong { display: block; }
+
+/* Four controllers (rows) by three episodes (columns). Wider than the text, so that the answers of the language
+   models stay readable; on small screens it scrolls sideways. */
+.matrix {
+  display: grid;
+  grid-template-columns: 128px repeat(3, minmax(270px, 1fr));
+  align-items: center;
+  gap: 18px 12px;
+  width: min(1200px, 100vw - 48px);
+  margin: 18px 0 0 50%;
+  transform: translateX(-50%);
+  overflow-x: auto;
+}
+.matrix figcaption { margin-top: 4px; }
+.controller { line-height: 1.4; }
+.controller > * { display: block; }
+.controller .rate { margin-top: 4px; font-size: 13px; color: var(--text-muted); }
+.reached { color: #14733a; font-weight: 700; }
+.failed { color: #b3261e; font-weight: 700; }
+
+/* Obstacle names carry the color of the obstacle in the clips. */
+.pit, .box, .bar, .tunnel, .ramp { white-space: nowrap; }
+:is(.pit, .box, .bar, .tunnel, .ramp)::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 5px;
+  background: var(--obstacle);
+}
+.pit { --obstacle: #4d4d4d; }
+.box { --obstacle: #ff9a1a; }
+.bar { --obstacle: #dc2626; }
+.tunnel { --obstacle: #2f6df0; }
+.ramp { --obstacle: #35c95a; }
+
+.benchmark > p { margin-bottom: 0; }
+.results-video { margin: 18px 0 22px; }
+
+.landscape {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  align-items: center;
+  gap: 5%;
+}
+.landscape p:last-of-type { margin-bottom: 10px; }
+
+.table-scroll {
+  margin-top: 12px;
+  overflow-x: auto;
+  border-block: 1.5px solid var(--text);
+}
+
+table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+th, td { padding: 6px 7px; }
+thead th { padding-block: 8px; border-bottom: 1px solid var(--text); vertical-align: bottom; }
+th:first-child { text-align: left; padding-left: 10px; }
+tbody th { font-weight: 400; }
+tbody tr + tr > * { border-top: 1px solid var(--border); }
+tbody tr:hover > * { background: var(--bg-code); }
+.obstacles td { text-align: left; }
+.obstacles th { text-align: left; }
+.results-table { white-space: nowrap; }
+.results-table tr > :first-child {
+  position: sticky;
+  left: 0;
+  background: var(--bg);
+}
+
+button {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text-muted);
+  font-family: inherit;
+  cursor: pointer;
+}
+button:hover { border-color: var(--text-muted); }
+
+pre {
+  margin-top: 12px;
+  padding: 16px;
+  background: var(--bg-code);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+code { font-family: var(--font-mono); }
+footer { padding: 24px 0; color: var(--text-muted); }
+
+@media (max-width: 760px) {
+  .landscape { display: block; }
+  .landscape figure { margin: 0 auto 20px; max-width: 500px; }
+  .matrix { grid-template-columns: repeat(3, 280px); align-items: start; width: 100%; margin-left: 0; transform: none; }
+  .controller { grid-column: 1 / -1; justify-self: start; position: sticky; left: 0; margin-top: 10px; }
+  .controller > * { display: inline; margin-right: 8px; }
+}
+
+@media (max-width: 640px) {
+  body { padding: 0 16px; font-size: 14px; }
+  .topbar, .resources { gap: 14px; }
+  header { padding: 22px 0; }
+  h1 > span { display: block; font-size: 22px; margin-top: 8px; }
+  .authors { margin-top: 16px; }
+  .skills { grid-template-columns: 1fr 1fr; }
+  #videos, #results, #demo, #citation { margin-top: 28px; padding-top: 20px; }
+  .obstacles th, .obstacles td { padding-inline: 4px; }
+  pre { padding: 12px; }
+}
+
+@media (max-width: 500px) {
+  .topbar { flex-wrap: wrap; justify-content: center; gap: 8px 16px; }
+  .brand { flex-basis: 100%; justify-content: center; margin: 0; }
+}

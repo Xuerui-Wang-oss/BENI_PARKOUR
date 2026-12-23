@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BENI Parkour · Depth-Based Obstacle Crossing for a Wheel-Legged Robot</title>
+  <meta name="author" content="Xuerui Wang, Bingyixuan Dong">
+  <meta name="description" content="A small wheel-legged robot crosses lanes of mixed obstacles from a depth image. We compare a policy trained with reinforcement learning and a prompted language model on the same lanes.">
+  <link rel="icon" href="media/logo.png" type="image/png">
+  <link rel="stylesheet" href="stylesheet.css">
+  <link rel="stylesheet" href="project.css">
+  <script defer src="project.js"></script>
+</head>
+<body id="top">
+  <nav class="topbar" aria-label="Page sections">
+    <strong class="brand">
+      <img src="media/logo.png" width="28" height="28" alt="">
+      BENI Parkour
+    </strong>
+    <a href="#introduction">Introduction</a>
+    <a href="#method">Method</a>
+    <a href="#videos">LLM vs. RL</a>
+    <a href="#results">Results</a>
+    <a href="#citation">BibTeX</a>
+  </nav>
+
+  <main>
+    <header>
+      <h1><strong>BENI Parkour:</strong>
+        <span>Depth-Based Obstacle Crossing for a Wheel-Legged Robot</span></h1>
+      <p class="authors">
+        <span>Xuerui Wang</span>
+        <span>Bingyixuan Dong</span>
+      </p>
+      <p class="institutions"><span>Cornell University</span></p>
+      <nav class="resources" aria-label="Paper, code and demo">
+        <a href="https://arxiv.org/pdf/2612.19655">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 2.5h9l5 5v14H5z M14 2.5v5h5 M8.5 12h7 M8.5 16h7"/>
+          </svg>Paper (PDF)
+        </a>
+        <a href="https://arxiv.org/abs/2612.19655">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 18 18 6M8 6h10v10"/>
+          </svg>arXiv
+        </a>
+        <a href="https://github.com/Xuerui-Wang-oss/BENI_PARKOUR">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m7 6-6 6 6 6M17 6l6 6-6 6M14 3l-4 18"/>
+          </svg>Code
+        </a>
+        <a href="https://huggingface.co/spaces/XueruiWang/beni-parkour">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 3.5v17l14-8.5z"/>
+          </svg>Web demo
+        </a>
+      </nav>
+    </header>
+
+    <section id="introduction" class="prose">
+      <h2>Introduction</h2>
+      <p>Parkour requires a robot to perceive each obstacle ahead and to select the right skill at the right time.
+        We study this problem on <strong>BENI</strong>, a small wheel-legged robot from the
+        <a href="https://github.com/Mondo-Robotics/open-beni">OpenBeni</a> project. In simulation, BENI has to cross
+        a lane of four to six mixed obstacles and stop at a goal behind the last one. It observes only an
+        80 × 60 depth image and its own body state, and it receives no map of the lane.</p>
+      <p>We split the problem into two levels. Two low-level skills, jump and crawl, move the joints and stay frozen.
+        A high-level controller decides how fast to drive, how low to carry the body, and when to jump. We build this
+        controller in two ways: an <strong>RL controller</strong> trained with PPO, and an
+        <strong>LLM controller</strong>, a prompted language model without any training.</p>
+      <p>On the same 32 held-out episodes, the LLM controller with Claude Opus 5.5 reaches the goal in 22 and the RL
+        controller in 21. However, the two fail in different places, and the LLM controller runs about 12 times
+        slower than real time.</p>
+
+      <h3>The five obstacles</h3>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="The five obstacle kinds">
+        <table class="obstacles">
+          <thead><tr><th scope="col">Obstacle</th><th scope="col">The robot has to</th><th scope="col">Size range</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><span class="pit">Pit</span></th><td>jump across</td><td>width 0.15–0.35 m, depth 0.25 m</td></tr>
+            <tr><th scope="row"><span class="box">Box</span></th><td>jump onto it and drive off the far end</td><td>height 0.06–0.12 m, length 1 m</td></tr>
+            <tr><th scope="row"><span class="bar">Bar</span></th><td>jump over it</td><td>height 0.06–0.12 m, length 0.1 m</td></tr>
+            <tr><th scope="row"><span class="tunnel">Tunnel</span></th><td>crawl under a slab</td><td>clearance 0.20–0.26 m, length 0.3 m</td></tr>
+            <tr><th scope="row"><span class="ramp">Ramp</span></th><td>drive up to a platform and step down</td><td>slope 8–20°, platform 0.15 m high</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">Each obstacle spans the full width of the lane. The colors are those of the videos below.</p>
+    </section>
+
+    <section id="method" class="prose">
+      <h2>Method</h2>
+      <p>Both high-level controllers receive the same observation and give the same three commands: a forward speed
+        (0 to 1.5 m/s), a body height (0.067 to 0.110 m), and a jump trigger. The low-level skills turn these commands
+        into joint targets.</p>
+
+      <h3 id="skills">Part I: Low-level skills</h3>
+      <p>Both skills are recurrent policies that control BENI’s 7 joints at 100 Hz. The <strong>jump policy</strong>
+        is the OpenBeni policy, used without modification. It drives, and on a trigger it raises the base from 0.11 m
+        to about 0.31 m. The <strong>crawl policy</strong> is a copy that we fine-tune with PPO to drive with the body
+        lowered to 0.067 m.</p>
+      <div class="skills" role="group" aria-label="The two low-level skills">
+        <figure>
+          <video src="media/skill_jump.mp4" poster="media/skill_jump.jpg" width="1280" height="720" muted loop playsinline preload="none" aria-label="BENI jumps on the spot."></video>
+          <figcaption><strong>Jump</strong>on the spot</figcaption>
+        </figure>
+        <figure>
+          <video src="media/skill_jump_drive.mp4" poster="media/skill_jump_drive.jpg" width="1280" height="720" muted loop playsinline preload="none" aria-label="BENI jumps while driving."></video>
+          <figcaption><strong>Jump</strong>driving at 1.0 m/s</figcaption>
+        </figure>
+        <figure>
+          <video src="media/skill_crawl.mp4" poster="media/skill_crawl.jpg" width="1280" height="720" muted loop playsinline preload="none" aria-label="BENI lowers its body on the spot."></video>
+          <figcaption><strong>Crawl</strong>on the spot</figcaption>
+        </figure>
+        <figure>
+          <video src="media/skill_crawl_drive.mp4" poster="media/skill_crawl_drive.jpg" width="1280" height="720" muted loop playsinline preload="none" aria-label="BENI drives with its body lowered."></video>
+          <figcaption><strong>Crawl</strong>driving at 0.8 m/s</figcaption>
+        </figure>
+      </div>
+      <p>Fine-tuning erased the jump: its landing rate fell from 95% to 25%. Consequently, we keep both policies frozen
+        and switch between them. The crawl policy drives by default, and the jump policy takes over from a trigger
+        until shortly after touchdown. The first jump request always comes 0.2 s after the trigger, which makes the
+        take-off point predictable.</p>
+
+      <h3 id="rl">Part II: RL controller</h3>
+      <figure>
+        <a href="media/policy_diagram.png" aria-label="Enlarge the diagram of the RL controller">
+          <img src="media/policy_diagram.png" width="2340" height="679" loading="lazy"
+               alt="A frozen DeFM encoder turns the depth image into 440 features. The trained high-level policy reads them with 24 body numbers and commands the frozen crawl and jump policies.">
+        </a>
+        <figcaption>The high-level policy is the only part that we train. It runs at 20 Hz.</figcaption>
+      </figure>
+      <p>A frozen <a href="https://github.com/leggedrobotics/defm">DeFM</a> encoder turns each depth image into 440
+        features. A single frame does not reveal an obstacle that has left the field of view, such as the slab of a
+        tunnel above the robot, so the policy is recurrent. We train it with PPO on 1280 parallel environments.
+        The reward consists of the progress towards the goal, a potential that is high only when the robot is stopped
+        at the goal, and a bonus for success, minus penalties:</p>
+      <div class="math-display"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mi>r</mi><mi>t</mi></msub><mo>=</mo><mi mathvariant="normal">Δ</mi><mi>t</mi><mspace width="0.167em" /><mo minsize="1.2em" maxsize="1.2em">(</mo><msub><mover><mrow><mi>x</mi></mrow><mo>˙</mo></mover><mi>t</mi></msub><mo>−</mo><msub><mi>c</mi><mi>t</mi></msub><mo>−</mo><mn>0.02</mn><mspace width="0.167em" /><mo fence="false" stretchy="false">‖</mo><mi mathvariant="normal">Δ</mi><msub><mi>u</mi><mi>t</mi></msub><msubsup><mo fence="false" stretchy="false">‖</mo><mn>2</mn><mn>2</mn></msubsup><mo>−</mo><mn>0.1</mn><mo minsize="1.2em" maxsize="1.2em">)</mo><mo>+</mo><mn>2</mn><mspace width="0.167em" /><mo minsize="1.2em" maxsize="1.2em">(</mo><msub><mi mathvariant="normal">Φ</mi><mi>t</mi></msub><mo>−</mo><msub><mi mathvariant="normal">Φ</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub><mo minsize="1.2em" maxsize="1.2em">)</mo><mo>+</mo><mn>10</mn><mspace width="0.167em" /><msubsup><mrow><mn>𝟙</mn></mrow><mi>t</mi><mrow><mrow><mi mathvariant="normal">s</mi><mi mathvariant="normal">u</mi><mi mathvariant="normal">c</mi><mi mathvariant="normal">c</mi></mrow></mrow></msubsup><mo>−</mo><mn>5</mn><mspace width="0.167em" /><msubsup><mrow><mn>𝟙</mn></mrow><mi>t</mi><mrow><mrow><mi mathvariant="normal">f</mi><mi mathvariant="normal">a</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">l</mi></mrow></mrow></msubsup><mo>−</mo><msubsup><mrow><mn>𝟙</mn></mrow><mi>t</mi><mrow><mrow><mi mathvariant="normal">t</mi><mi mathvariant="normal">r</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">g</mi></mrow></mrow></msubsup><mo>−</mo><mn>0.1</mn><mspace width="0.167em" /><msubsup><mrow><mn>𝟙</mn></mrow><mi>t</mi><mrow><mrow><mi mathvariant="normal">j</mi><mi mathvariant="normal">u</mi><mi mathvariant="normal">m</mi><mi mathvariant="normal">p</mi></mrow></mrow></msubsup></mrow></math></div>
+      <p>Here, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mover><mrow><mi>x</mi></mrow><mo>˙</mo></mover><mi>t</mi></msub></mrow></math> is the speed towards the goal, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>c</mi><mi>t</mi></msub></mrow></math> marks body contact, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi mathvariant="normal">Δ</mi><msub><mi>u</mi><mi>t</mi></msub></mrow></math> is the change of the speed and
+        height commands, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi mathvariant="normal">Φ</mi><mi>t</mi></msub></mrow></math> is the goal potential, and the indicators mark a success, a failure, an expired
+        trigger, and a jump.</p>
+      <p><strong>env1: single obstacles that get harder.</strong> A policy placed directly on full-size obstacles rarely
+        reaches the goal. env1 therefore presents one obstacle per lane, in five difficulty rows. Each environment
+        <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>i</mi></mrow></math> moves up a row after five successes in a row (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msubsup><mi>n</mi><mi>i</mi><mrow><mo>+</mo></mrow></msubsup></mrow></math>) and down a row after two failures in a row
+        before its obstacle (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msubsup><mi>n</mi><mi>i</mi><mrow><mo>−</mo></mrow></msubsup></mrow></math>):</p>
+      <div class="math-display"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mi>ℓ</mi><mi>i</mi></msub><mo>←</mo><mrow><mo stretchy="true" fence="true" form="prefix">{</mo><mtable><mtr><mtd columnalign="left"><mi>min</mi><mo stretchy="false">{</mo><msub><mi>ℓ</mi><mi>i</mi></msub><mo>+</mo><mn>1</mn><mo>,</mo><mspace width="0.167em" /><mn>4</mn><mo stretchy="false">}</mo><mo>,</mo></mtd><mtd columnalign="left"><msubsup><mi>n</mi><mi>i</mi><mrow><mo>+</mo></mrow></msubsup><mo>≥</mo><mn>5</mn></mtd></mtr><mtr><mtd columnalign="left"><mi>max</mi><mo stretchy="false">{</mo><msub><mi>ℓ</mi><mi>i</mi></msub><mo>−</mo><mn>1</mn><mo>,</mo><mspace width="0.167em" /><mn>0</mn><mo stretchy="false">}</mo><mo>,</mo></mtd><mtd columnalign="left"><msubsup><mi>n</mi><mi>i</mi><mrow><mo>−</mo></mrow></msubsup><mo>≥</mo><mn>2</mn></mtd></mtr><mtr><mtd columnalign="left"><msub><mi>ℓ</mi><mi>i</mi></msub><mo>,</mo></mtd><mtd columnalign="left"><mtext>otherwise</mtext></mtd></mtr></mtable></mrow></mrow></math></div>
+      <figure>
+        <video src="media/env1_training_stages.mp4" poster="media/env1_training_stages.jpg" width="1280" height="840" muted loop playsinline preload="none" aria-label="Robots on single-obstacle lanes at three stages of the training."></video>
+        <figcaption>env1 at PPO iterations 0, 250, and 2750 (rows), on lanes with a pit, a box, a tunnel, and a ramp
+          (columns). The robots reach the hardest row within the first 250 of 3000 iterations.</figcaption>
+      </figure>
+      <p><strong>env2: lanes of mixed obstacles.</strong> The training continues on lanes of four to six obstacles of
+        random kind and size, 2 to 4 m apart. Four layouts of 16 lanes are used for training. The fifth is the test
+        layout, on which no training robot is ever placed.</p>
+      <details class="layouts">
+        <summary>The five layouts of env2</summary>
+        <figure>
+          <a href="media/env2_layouts.png" aria-label="Enlarge the five layouts">
+            <img src="media/env2_layouts.png" width="2662" height="3570" loading="lazy"
+                 alt="Four training layouts and one test layout, each with 16 parallel lanes of colored obstacles.">
+          </a>
+          <figcaption>Layouts 1 to 4 are for training. The test layout is never trained on.</figcaption>
+        </figure>
+      </details>
+
+      <h3 id="llm">Part III: LLM controller</h3>
+      <figure>
+        <a href="media/llm_diagram.png" aria-label="Enlarge the diagram of the LLM controller">
+          <img src="media/llm_diagram.png" width="2360" height="945" loading="lazy"
+               alt="Instructions, a depth picture with a table, the body state as text and a short memory feed a language model, which commands the same frozen crawl and jump policies.">
+        </a>
+        <figcaption>A prompted language model takes the place of the trained policy. The low-level skills are the same.</figcaption>
+      </figure>
+      <p>The LLM controller takes the seat of the RL policy, and nothing else is changed. It is not trained: what the RL
+        policy learns from the reward, the language model is told in
+        <a href="https://github.com/Xuerui-Wang-oss/BENI_PARKOUR#32-the-prompt">fixed instructions</a> of about 1,200
+        words. They state the task, the three commands, and at which distance to act on each kind of obstacle.</p>
+      <p><strong>Depth as a picture and a table.</strong> A language model cannot read encoder features, so plain code
+        writes the same depth image as a colored picture and as a table with one line per image row. For row <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>r</mi></mrow></math> with
+        median depth <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mover><mrow><mi>d</mi></mrow><mo stretchy="true">¯</mo></mover><mi>r</mi></msub></mrow></math>, angle tangent <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>τ</mi><mi>r</mi></msub></mrow></math>, and body pitch <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>β</mi><mi>t</mi></msub></mrow></math>, the line holds the elevation angle
+        <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>ϵ</mi><mi>r</mi></msub></mrow></math>, the horizontal distance <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>s</mi><mi>r</mi></msub></mrow></math>, and the height <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>η</mi><mi>r</mi></msub></mrow></math> of what the row shows:</p>
+      <div class="math-display"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mi>ϵ</mi><mi>r</mi></msub><mo>=</mo><mo>−</mo><mi>arctan</mi><mspace width="0.167em" /><msub><mi>τ</mi><mi>r</mi></msub><mo>,</mo><mspace width="2em" /><msub><mi>s</mi><mi>r</mi></msub><mo>=</mo><msub><mover><mrow><mi>d</mi></mrow><mo stretchy="true">¯</mo></mover><mi>r</mi></msub><mspace width="0.167em" /><mo stretchy="false">(</mo><mi>cos</mi><mspace width="0.167em" /><msub><mi>β</mi><mi>t</mi></msub><mo>+</mo><msub><mi>τ</mi><mi>r</mi></msub><mi>sin</mi><mspace width="0.167em" /><msub><mi>β</mi><mi>t</mi></msub><mo stretchy="false">)</mo><mo>,</mo><mspace width="2em" /><msub><mi>η</mi><mi>r</mi></msub><mo>=</mo><msub><mover><mrow><mi>d</mi></mrow><mo stretchy="true">¯</mo></mover><mi>r</mi></msub><mspace width="0.167em" /><mo stretchy="false">(</mo><mi>sin</mi><mspace width="0.167em" /><msub><mi>β</mi><mi>t</mi></msub><mo>−</mo><msub><mi>τ</mi><mi>r</mi></msub><mi>cos</mi><mspace width="0.167em" /><msub><mi>β</mi><mi>t</mi></msub><mo stretchy="false">)</mo></mrow></math></div>
+      <p>Flat floor then reads the same height at every distance, and an obstacle shows as a break in that pattern.</p>
+      <p><strong>Calls and memory.</strong> The model is called once every 0.25 s of simulated time, and the simulation
+        pauses until the answer arrives. Each answer sets the speed and the height for the next five steps and names
+        the step on which to jump, if any. Between calls, the model keeps only its last three decisions and a note of
+        at most 30 words to itself.</p>
+      <p><strong>Models.</strong> Claude Opus 5.5 is our main LLM controller. We send identical requests to Claude
+        Sonnet 5.5 and Claude Haiku 5.5. Jev, a fast model that writes no text, gets the table without the picture and
+        is called every 0.10 s.</p>
+    </section>
+
+    <section id="videos">
+      <div class="section-heading">
+        <h2>LLM vs. RL</h2>
+        <button type="button" id="motion" hidden>Pause videos</button>
+      </div>
+      <p>Four controllers, three episodes each, on lanes of the test layout. The RL controller and Claude Opus 5.5 are
+        shown on the same three lanes. Below each clip of a language model is <strong>what it answered</strong> at its
+        latest call: the scene as it reads it, and its commands. The picture in the corner is the depth image of that call.
+        All clips start together, and a clip that has ended holds its last frame. Click a clip to enlarge it.</p>
+
+      <div class="matrix" data-sync>
+        <div class="controller"><strong>RL controller</strong><span>trained with PPO</span><span class="rate">goal in 21 of 32 episodes</span></div>
+        <figure>
+          <a href="media/rl_lane_3.mp4" aria-label="Open the clip: RL controller, trained with PPO, lane 3">
+            <video src="media/rl_lane_3.mp4" poster="media/rl_lane_3.jpg" width="640" height="480" muted playsinline preload="none"></video>
+          </a>
+          <figcaption>Lane 3: <span class="failed">stopped 0.4 m short</span></figcaption>
+        </figure>
+        <figure>
+          <a href="media/rl_lane_9.mp4" aria-label="Open the clip: RL controller, trained with PPO, lane 9">
+            <video src="media/rl_lane_9.mp4" poster="media/rl_lane_9.jpg" width="640" height="480" muted playsinline preload="none"></video>
+          </a>
+          <figcaption>Lane 9: <span class="reached">goal, 14.1 s</span></figcaption>
+        </figure>
+        <figure>
+          <a href="media/rl_lane_14.mp4" aria-label="Open the clip: RL controller, trained with PPO, lane 14">
+            <video src="media/rl_lane_14.mp4" poster="media/rl_lane_14.jpg" width="640" height="480" muted playsinline preload="none"></video>
+          </a>
+          <figcaption>Lane 14: <span class="reached">goal, 15.3 s</span></figcaption>
+        </figure>
+        <div class="controller"><strong>LLM controller</strong><span>Claude Opus 5.5</span><span class="rate">goal in 22 of 32 episodes</span></div>
+        <figure>
+          <a href="media/opus_lane_3.mp4" aria-label="Open the clip: LLM controller, Claude Opus 5.5, lane 3">
+            <video src="media/opus_lane_3.mp4" poster="media/opus_lane_3.jpg" width="640" height="732" muted playsinline preload="none"></video>
+          </a>
+          <figcaption>Lane 3: <span class="reached">goal, 31.0 s</span></figcaption>
+        </figure>
+        <figure>
+          <a href="media/opus_lane_9.mp4" aria-label="Open the clip: LLM controller, Claude Opus 5.5, lane 9">
+            <video src="media/opus_lane_9.mp4" poster="media/opus_lane_9.jpg" width="640" height="732" muted playsinline preload="none"></video>
+          </a>
+          <figcaption>Lane 9: <span class="reached">goal, 23.9 s</span></figcaption>
+        </figure>
+        <figure>
+          <a href="media/opus_lane_14.mp4" aria-label="Open the clip: LLM controller, Claude Opus 5.5, lane 14">
+            <video src="media/opus_lane_14.mp4" poster="media/opus_lane_14.jpg" width="640" height="732" muted playsinline preload="none"></video>
+          </a>
+          <figcaption>Lane 14: <span class="reached">goal, 22.9 s</span></figcaption>
+        </figure>
+        <div class="controller"><strong>LLM controller</strong><span>Claude Haiku 5.5</span><span class="rate">goal in 2 of 32 episodes</span></div>
+        <figure>
+          <a href="media/haiku_lane_3_fail.mp4" aria-label="Open the clip: LLM controller, Claude Haiku 5.5, lane 3">
+            <video src="media/haiku_lane_3_fail.mp4" poster="media/haiku_lane_3_fail.jpg" width="640" height="732" muted playsinline preload="none"></video>
+          </a>
+          <figcaption>Lane 3: <span class="failed">failed after 19.0 s</span></figcaption>
+        </figure>
+        <figure>
+          <a href="media/haiku_lane_3.mp4" aria-label="Open the clip: LLM controller, Claude Haiku 5.5, lane 3">
+            <video src="media/haiku_lane_3.mp4" poster="media/haiku_lane_3.jpg" width="640" height="732" muted playsinline preload="none"></video>
+          </a>
+          <figcaption>Lane 3: <span class="reached">goal, 41.2 s</span></figcaption>
+        </figure>
+        <figure>
+          <a href="media/haiku_lane_12.mp4" aria-label="Open the clip: LLM controller, Claude Haiku 5.5, lane 12">
+            <video src="media/haiku_lane_12.mp4" poster="media/haiku_lane_12.jpg" width="640" height="732" muted playsinline preload="none"></video>
+          </a>
+          <figcaption>Lane 12: <span class="reached">goal, 22.3 s</span></figcaption>
+        </figure>
+        <div class="controller"><strong>LLM controller</strong><span>Jev</span><span class="rate">goal in 8 of 32 episodes</span></div>
+        <figure>
+          <a href="media/jev_lane_2.mp4" aria-label="Open the clip: LLM controller, Jev, lane 2">
+            <video src="media/jev_lane_2.mp4" poster="media/jev_lane_2.jpg" width="640" height="732" muted playsinline preload="none"></video>
+          </a>
+          <figcaption>Lane 2: <span class="reached">goal, 25.8 s</span></figcaption>
+        </figure>
+        <figure>
+          <a href="media/jev_lane_4.mp4" aria-label="Open the clip: LLM controller, Jev, lane 4">
+            <video src="media/jev_lane_4.mp4" poster="media/jev_lane_4.jpg" width="640" height="732" muted playsinline preload="none"></video>
+          </a>
+          <figcaption>Lane 4: <span class="reached">goal, 21.0 s</span></figcaption>
+        </figure>
+        <figure>
+          <a href="media/jev_lane_10.mp4" aria-label="Open the clip: LLM controller, Jev, lane 10">
+            <video src="media/jev_lane_10.mp4" poster="media/jev_lane_10.jpg" width="640" height="732" muted playsinline preload="none"></video>
+          </a>
+          <figcaption>Lane 10: <span class="reached">goal, 30.0 s</span></figcaption>
+        </figure>
+      </div>
+
+      <p class="note">The clips are examples, not a sample: the counts on the left are the rates over all 32 episodes
+        (<a href="#comparison">Table 2</a>). All times are simulated times. The clips leave out the pauses in which a
+        language model answers, about 237 s per episode for Claude Opus 5.5. Start and goal positions can differ between
+        clips of the same lane. When an answer is long, the recording cuts off its last lines.</p>
+    </section>
+
+    <!-- The numbers of Tables 1 to 3 are those of Tables 2, 3 and 6 of the paper (arXiv:2612.19655v1). -->
+    <section id="results">
+      <h2>Results</h2>
+      <p>An episode succeeds when the robot stops upright within 0.3 m of the goal and within its time budget.</p>
+
+      <figure class="results-video">
+        <video src="media/env2_test_results.mp4" poster="media/env2_test_results.jpg" width="1920" height="960" muted loop playsinline preload="none" aria-label="The RL controller on six lanes of the test layout at once."></video>
+        <figcaption>The RL controller on six lanes of the test layout on which it reaches the goal. The labels in this
+          clip count the lanes from 1, whereas this page and the paper count from 0.</figcaption>
+      </figure>
+
+      <details id="training" class="benchmark" open>
+        <summary>Table 1. RL controller on training and test lanes</summary>
+        <p>Training on mixed lanes raises the success rate from 60% to 78% on the training layouts and from 61% to 68% on
+          the test layout.</p>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Success rates of the RL controller">
+          <table class="results-table">
+            <thead><tr><th scope="col">Policy</th><th scope="col">Training layouts<br>(64 lanes × 5 episodes)</th><th scope="col">Test layout<br>(16 lanes × 5 episodes)</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">env1 policy, before any training on env2</th><td>60% (191/320)</td><td>61% (49/80)</td></tr>
+              <tr><th scope="row">env2 policy, iteration 1000 (released)</th><td><strong>78%</strong> (249/320)</td><td><strong>68%</strong> (54/80)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">Episodes that reach the goal, with deterministic actions and a new random start and goal in every
+          episode.</p>
+      </details>
+
+      <details id="comparison" class="benchmark" open>
+        <summary>Table 2. RL and LLM controllers on the same 32 episodes</summary>
+        <p>Claude Opus 5.5 and the RL controller are one episode apart, which is too little to rank them. The smaller
+          models fail on most lanes.</p>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Comparison of the controllers">
+          <table class="results-table">
+            <thead><tr><th scope="col">Controller</th><th scope="col">Goal reached</th><th scope="col">Obstacles passed<br>/ reached</th><th scope="col">Calls per<br>episode</th><th scope="col">Answer time per<br>episode (s)</th><th scope="col">Cost<br>(USD)</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">RL, env2 policy</th><td>66% (21/32)</td><td><strong>96%</strong> (151/157)</td><td>–</td><td>–</td><td>–</td></tr>
+              <tr><th scope="row">LLM, Claude Opus 5.5</th><td><strong>69%</strong> (22/32)</td><td>93% (143/153)</td><td>79</td><td>237 ± 68</td><td>27.99</td></tr>
+              <tr><th scope="row">LLM, Jev</th><td>25% (8/32)</td><td>76% (75/99)</td><td>120</td><td>30 ± 21</td><td>0.58</td></tr>
+              <tr><th scope="row">LLM, Claude Sonnet 5.5</th><td>13% (4/32)</td><td>69% (63/91)</td><td>44</td><td>115 ± 67</td><td>7.66</td></tr>
+              <tr><th scope="row">LLM, Claude Haiku 5.5</th><td>6% (2/32)</td><td>55% (37/67)</td><td>37</td><td>98 ± 89</td><td>0.44</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">16 test lanes × 2 episodes, with identical starts and goals for every controller. An obstacle counts
+          as reached when the robot has passed all obstacles before it. The answer time is the total per episode (mean ±
+          standard deviation), during which the simulation is paused. The cost is that of all 32 episodes.</p>
+      </details>
+
+      <details id="kinds" class="benchmark" open>
+        <summary>Table 3. Obstacles passed, per kind</summary>
+        <p>The RL controller and Claude Opus 5.5 pass every tunnel and every ramp that they reach. The obstacles that
+          stop them are all of the three kinds that require a jump.</p>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Obstacles passed per kind">
+          <table class="results-table">
+            <thead><tr><th scope="col">Controller</th><th scope="col"><span class="pit">Pit</span></th><th scope="col"><span class="box">Box</span></th><th scope="col"><span class="bar">Bar</span></th><th scope="col"><span class="tunnel">Tunnel</span></th><th scope="col"><span class="ramp">Ramp</span></th></tr></thead>
+            <tbody>
+              <tr><th scope="row">RL, env2 policy</th><td>28/31</td><td>27/29</td><td>34/35</td><td>29/29</td><td>33/33</td></tr>
+              <tr><th scope="row">LLM, Claude Opus 5.5</th><td>29/33</td><td>27/30</td><td>28/31</td><td>28/28</td><td>31/31</td></tr>
+              <tr><th scope="row">LLM, Jev</th><td>16/24</td><td>8/14</td><td>15/22</td><td>20/21</td><td>16/18</td></tr>
+              <tr><th scope="row">LLM, Claude Sonnet 5.5</th><td>15/22</td><td>8/14</td><td>14/19</td><td>11/21</td><td>15/15</td></tr>
+              <tr><th scope="row">LLM, Claude Haiku 5.5</th><td>6/18</td><td>4/12</td><td>10/18</td><td>5/7</td><td>12/12</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">Obstacles passed of those reached, in the 32 episodes of Table 2.</p>
+      </details>
+
+      <div class="prose">
+        <h3>Where the two controllers differ</h3>
+        <p><strong>They fail in different places.</strong> All 10 failures of Claude Opus 5.5 occur at an obstacle that
+          requires a jump. Of the 11 failures of the RL controller, five occur after the last obstacle, and in four of
+          these the robot comes to rest 0.3 to 0.4 m before the goal, just outside the stop window.</p>
+        <p><strong>They trade training cost against inference cost.</strong> The RL controller needs about 14 hours of
+          training and then runs in real time at no cost per episode. The LLM controller needs no training, but it works
+          only with the strongest model, runs about 12 times slower than real time, and costs about $0.87 per
+          episode.</p>
+        <p>All results come from simulation, with noise-free depth and a known goal distance.</p>
+      </div>
+    </section>
+
+    <section id="demo">
+      <div class="landscape">
+        <figure>
+          <video src="media/web_demo.mp4" poster="media/web_demo.jpg" width="1280" height="720" muted loop playsinline preload="none" aria-label="A visitor builds a lane of five obstacles in the web demo and BENI crosses it."></video>
+        </figure>
+        <div>
+          <h2>Try it in your browser</h2>
+          <p>Build a lane of 4 to 6 obstacles, set their sizes and spacing, and watch the RL controller cross it. The page
+            shows the depth image that the policy sees and the commands that it gives.</p>
+          <p>Everything runs on your own computer. Over 400 episodes, the browser version reaches the goal in 75%, against
+            76% in Python.</p>
+          <a href="https://huggingface.co/spaces/XueruiWang/beni-parkour">Open the web demo</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="citation">
+      <div class="section-heading">
+        <h2>BibTeX</h2>
+        <button type="button" id="copy" aria-live="polite" hidden>Copy BibTeX</button>
+      </div>
+      <pre><code id="bibtex">@misc{wang2026beniparkour,
+  title = {BENI Parkour: Depth-Based Obstacle Crossing for a Wheel-Legged Robot},
+  author = {Wang, Xuerui and Dong, Bingyixuan},
+  year = {2026},
+  eprint = {2612.19655},
+  archivePrefix = {arXiv},
+  primaryClass = {cs.RO},
+  url = {https://arxiv.org/abs/2612.19655}
+}</code></pre>
+    </section>
+  </main>
+  <footer>
+    <span>Robot model and jump policy by <a href="https://github.com/Mondo-Robotics/open-beni">OpenBeni</a>.
+      Project page inspired by <a href="https://jonbarron.info/zipnerf/">Zip-NeRF</a>.</span>
+    <a href="#top">Back to top ↑</a>
+  </footer>
+</body>
+</html>
