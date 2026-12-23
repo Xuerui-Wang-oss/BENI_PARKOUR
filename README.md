@@ -359,18 +359,19 @@ simulation.
 
 ### 4.3 Videos
 
-Three episodes of each controller (none for Sonnet), seen from behind the robot. They are examples, not a sample:
-the table above has the rates. For the language models the right half of a clip shows the reasoning: the depth
-picture of the latest call (for Jev the frame that was sent as a table), what the model answered about the scene,
-and the commands it gave. A click on a clip opens it as a video.
+Three episodes of each controller (none for Sonnet), seen from behind the robot. They are examples, not a sample: the
+table above has the rates. The RL policy and Claude Opus 5.5 are shown on the same three lanes; the start and goal
+positions can differ between clips of the same lane. For the language models the right half of a clip shows the
+reasoning: the depth picture of the latest call (for Jev the frame that was sent as a table), what the model answered
+about the scene, and the commands it gave. A click on a clip opens it as a video.
 
 **RL policy (trained with PPO)**
 
 <table>
   <tr>
-    <td align="center"><a href="python/parkour_rl/media/comparison/rl_lane_3.mp4"><img src="python/parkour_rl/media/comparison/rl_lane_3.gif" width="270" alt="The RL policy on test lane 3"></a><br>Lane 3: goal reached in 18.3 s</td>
-    <td align="center"><a href="python/parkour_rl/media/comparison/rl_lane_9.mp4"><img src="python/parkour_rl/media/comparison/rl_lane_9.gif" width="270" alt="The RL policy on test lane 9"></a><br>Lane 9: goal reached in 12.0 s</td>
-    <td align="center"><a href="python/parkour_rl/media/comparison/rl_lane_14.mp4"><img src="python/parkour_rl/media/comparison/rl_lane_14.gif" width="270" alt="The RL policy on test lane 14"></a><br>Lane 14: fell after 14.2 s</td>
+    <td align="center"><a href="python/parkour_rl/media/comparison/rl_policy_lane_3.mp4"><img src="python/parkour_rl/media/comparison/rl_policy_lane_3.gif" width="270" alt="The RL policy on test lane 3"></a><br>Lane 3: stopped 0.4 m short of the goal</td>
+    <td align="center"><a href="python/parkour_rl/media/comparison/rl_policy_lane_9.mp4"><img src="python/parkour_rl/media/comparison/rl_policy_lane_9.gif" width="270" alt="The RL policy on test lane 9"></a><br>Lane 9: goal reached in 14.1 s</td>
+    <td align="center"><a href="python/parkour_rl/media/comparison/rl_policy_lane_14.mp4"><img src="python/parkour_rl/media/comparison/rl_policy_lane_14.gif" width="270" alt="The RL policy on test lane 14"></a><br>Lane 14: goal reached in 15.3 s</td>
   </tr>
 </table>
 
